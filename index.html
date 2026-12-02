@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181a18">
+  <meta name="description" content="An open-ended first-person excavator simulator. Cut terrain, move materials, and swap hydraulic attachments on four procedural worksites.">
+  <title>GRADE · Excavator Simulator</title>
+  <link rel="icon" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button class="brand" data-open="operate" aria-label="GRADE, return to excavator">
+        <img src="./assets/icon.svg" width="36" height="36" alt="">
+        <span><strong>GRADE<span class="brand-period">.</span></strong><small>EXCAVATOR SIMULATOR</small></span>
+      </button>
+      <nav class="tabs" aria-label="Simulator">
+        <button data-open="operate" class="selected" aria-current="page"><i data-icon="steering"></i><span>Operate</span></button>
+        <button data-open="yard"><i data-icon="garage"></i><span>Machine Yard</span></button>
+        <button data-open="site"><i data-icon="map"></i><span>Site Select</span></button>
+      </nav>
+      <div class="top-actions">
+        <button id="pad-indicator" data-open="help" class="pad-indicator" title="Control guide"><i data-icon="gamepad"></i><span>Keyboard</span></button>
+        <button class="icon-button" id="sound" aria-label="Unmute engine audio" title="Engine audio"><i data-icon="mute"></i></button>
+        <button class="icon-button" data-open="settings" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
+      </div>
+    </header>
+
+    <main id="stage" aria-label="Excavator simulator">
+      <canvas id="view" aria-label="Interactive 3D view. Drag to look around."></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="loading" id="loading"><img src="./assets/icon.svg" width="44" height="44" alt=""><p>Preparing worksite</p></div>
+
+      <section class="site-hud" aria-label="Current worksite">
+        <div class="site-kicker"><span class="live-dot"></span><span id="region">HARTLEY VALLEY</span></div>
+        <h1 id="site-name">Country Works</h1>
+        <div class="site-meta"><span><i data-icon="sun"></i><span id="light-label">Afternoon</span></span><b></b><span id="soil-type">Sandy loam</span></div>
+      </section>
+
+      <aside class="telemetry hud-panel" aria-label="Machine telemetry">
+        <div class="panel-top"><span><i data-icon="activity"></i> MACHINE STATUS</span><span class="run"><b></b><span id="engine-state">RUNNING</span></span></div>
+        <div class="vehicle-name"><strong id="machine-name">G22 Tracked</strong><span id="machine-mass">22.4 t</span></div>
+        <div class="meter-row"><span>ENGINE</span><strong id="rpm">1,170</strong><small>rpm</small></div>
+        <div class="meter" id="rpm-meter"><span></span></div>
+        <div class="gauges">
+          <div><small>HYDRAULICS</small><span><b id="pressure">42</b><em> bar</em></span></div>
+          <div><small>TOOL HEIGHT</small><span><b id="clearance">0.0</b><em> m</em></span></div>
+        </div>
+        <div id="contact-status" class="machine-state">Hydraulics ready</div>
+      </aside>
+
+      <div class="view-strip">
+        <button id="view-toggle" class="view-toggle" title="Switch camera (V)"><i data-icon="camera"></i><span id="view-label">CAB VIEW</span><kbd>V</kbd></button>
+        <button id="recenter" class="view-reset" title="Recenter camera (Home)" aria-label="Recenter camera"><i data-icon="target"></i></button>
+      </div>
+
+      <div class="tool-aim" id="aim" aria-hidden="true"><span></span></div>
+      <div class="notice" id="notice" role="status"></div>
+
+      <aside class="field-guide hud-panel" aria-label="Quick controls">
+        <button class="panel-top guide-head" data-open="help">
+          <span><i data-icon="gamepad"></i> QUICK CONTROLS</span><i data-icon="expand"></i>
+        </button>
+        <div class="guide-rows">
+          <span>Stick &amp; swing</span><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
+          <span>Boom &amp; bucket</span><div><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div>
+          <span>Tracks forward</span><div><kbd>Q</kbd><kbd>E</kbd></div>
+          <span>Tracks reverse</span><div><kbd>Z</kbd><kbd>C</kbd></div>
+        </div>
+      </aside>
+
+      <section class="attachment-hud hud-panel" aria-label="Equipped attachment">
+        <button class="equipped" data-open="yard" title="Change attachment">
+          <span class="tool-icon"><i id="current-tool-icon" data-icon="bucket"></i></span>
+          <span class="tool-label"><small>ATTACHMENT</small><strong id="tool-name">General Purpose Bucket</strong></span>
+          <i class="equip-go" data-icon="chevron"></i>
+        </button>
+        <div class="load-hud" id="load-hud"><div><span>BUCKET LOAD</span><strong><span id="bucket-load">0%</span></strong></div><div class="meter" id="load-meter"><span></span></div></div>
+        <div class="load-hud auxiliary-hud" id="aux-hud" hidden><div><span id="aux-label">AUXILIARY</span><strong id="aux-state">READY</strong></div><div class="meter" id="aux-meter"><span></span></div></div>
+      </section>
+
+      <aside class="minimap hud-panel" aria-label="Worksite map">
+        <div class="panel-top"><span><i data-icon="compass"></i> SITE MAP</span><span id="bearing">N · 000°</span></div>
+        <button data-open="site" aria-label="Open site selection" title="Choose a worksite"><canvas id="minimap" width="390" height="228"></canvas></button>
+      </aside>
+
+      <section class="touch-controls" aria-label="Touch controls">
+        <div class="touch-station">
+          <div class="stick" data-stick="left" aria-label="Left joystick"><span class="stick-top">▲</span><span class="stick-label">L</span><span class="stick-knob"></span></div>
+          <div class="pedal">
+            <button data-pedal="left-forward" aria-label="Left track forward">▲</button>
+            <span>LEFT</span>
+            <button data-pedal="left-back" aria-label="Left track reverse">▼</button>
+          </div>
+        </div>
+        <div class="touch-center"><button data-touch-aux aria-label="Auxiliary power">AUX</button><button data-touch-tilt aria-pressed="false" aria-label="Toggle tiltrotator controls">TILT</button></div>
+        <div class="touch-station right-station">
+          <div class="pedal">
+            <button data-pedal="right-forward" aria-label="Right track forward">▲</button>
+            <span>RIGHT</span>
+            <button data-pedal="right-back" aria-label="Right track reverse">▼</button>
+          </div>
+          <div class="stick" data-stick="right" aria-label="Right joystick"><span class="stick-top">▲</span><span class="stick-label">R</span><span class="stick-knob"></span></div>
+        </div>
+      </section>
+
+      <div class="modal-layer" id="modal-layer" hidden>
+        <section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+          <div class="modal-header"><div><small id="modal-kicker"></small><h2 id="modal-title"></h2></div><button id="close-modal" class="icon-button" aria-label="Close dialog"><i data-icon="close"></i></button></div>
+          <div class="modal-content" id="modal-content"></div>
+        </section>
+      </div>
+
+      <div class="error" id="fatal" hidden>
+        <img src="./assets/icon.svg" width="52" height="52" alt="">
+        <h2>Unable to start the simulator</h2>
+        <p id="error-message"></p>
+        <button onclick="location.reload()">Reload simulator</button>
+      </div>
+    </main>
+
+    <footer class="statusbar">
+      <span class="session"><span class="live-dot"></span><span>FREE DIG</span><span class="status-divide"></span><span class="site-seed">SEED <strong id="seed-display">27486</strong></span></span>
+      <span class="footer-guide"><i data-icon="mouse"></i> Drag to look <span class="status-divide"></span> <kbd>H</kbd> Control guide</span>
+      <span class="footer-stats"><span id="save-status"><i data-icon="check"></i><span>Local save</span></span><span class="status-divide"></span><span><strong id="fps">–</strong> FPS</span></span>
+    </footer>
+  </div>
+</body>
+</html>
