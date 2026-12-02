@@ -108,7 +108,7 @@ class Game {
       this.ui.showNotice('Graphics context paused');
     });
     this.canvas.addEventListener('webglcontextrestored',()=>{
-      this.contextLost=false; this.last=0;
+      this.contextLost=false; this.last=0; this.redraw=true;
     });
     window.addEventListener('pagehide',()=>this.save());
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.save();else this.last=0;});

@@ -77,7 +77,6 @@ export class Heightfield {
     this.heights = new Float32Array(this.base.length);
     this.modified = new Set();
     this.dirty = new Set();
-    this.revision = 0;
     for (let z = 0; z < GRID; z++) {
       for (let x = 0; x < GRID; x++) {
         const height = siteHeight(style, seed, x * CELL_SIZE - HALF, z * CELL_SIZE - HALF);
@@ -89,7 +88,9 @@ export class Heightfield {
 
   restore(data) {
     if (!Array.isArray(data)) return;
-    for (const [id, delta] of data) {
+    for (const item of data) {
+      if(!Array.isArray(item)) continue;
+      const [id,delta]=item;
       if (!Number.isInteger(id) || id < 0 || id >= this.heights.length || !Number.isFinite(delta)) continue;
       this.set(id % GRID, Math.floor(id / GRID), this.base[id] + clamp(delta, -10, 25));
     }
@@ -111,7 +112,6 @@ export class Heightfield {
   set(x, z, value) {
     const id = index(x, z);
     this.heights[id] = value;
-    this.revision++;
     if (Math.abs(value - this.base[id]) < .001) this.modified.delete(id);
     else this.modified.add(id);
     for (let dz = -1; dz <= 1; dz++) {
