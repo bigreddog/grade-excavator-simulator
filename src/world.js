@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { SITE_SIZE, TAU, random, smooth, clamp, sites } from './config.js';
+import { SITE_SIZE, CELL_SIZE, TAU, random, smooth, clamp, sites } from './config.js';
 import { roadX, Heightfield, TerrainView } from './terrain.js';
 import { Batch, piece, material, vector } from './geometry.js';
 
@@ -295,9 +295,8 @@ export class World {
     }
     for (let j=0;j<7;j++) {
       const x = 12.5 + j * 1.08, z = 25.4, y = height(x,z);
-      const outer = batch;
-      outer.piece('cylinder', 0x8c8e81, x,y+.48,z,.92,1.55,.92,0,0,Math.PI/2);
-      outer.piece('cylinder', 0x555a53, x,y+.48,z-.78,.68,.014,.68,0,0,Math.PI/2);
+      batch.piece('pipe',0x96968b,x,y+.48,z,.96,.96,1.55);
+      batch.piece('pipe',0x82877f,x,y+.48,z-.71,.98,.98,.14);
       this.solids.push({ x,z,y,top:y+.94,hx:.46,hz:.77 });
     }
     this.mapMarks = this.solids.filter(s => s.hx + s.hz > 2.8);
@@ -307,9 +306,11 @@ export class World {
   createGroundDetail() {
     const batch = new Batch(this.scene), rng = this.rng, low = this.settings.low;
     const sectors=new Map();
+    this.pebbleChunks=new Map();
+    this.terrainCells=SITE_SIZE/CELL_SIZE/32;
     const scatter=(x,z)=>{
       const key=Math.floor(x/31)+','+Math.floor(z/31);
-      if(!sectors.has(key)) sectors.set(key,new Batch(this.scene));
+      if(!sectors.has(key)) sectors.set(key,{batch:new Batch(this.scene),pebbles:[]});
       return sectors.get(key);
     };
     const stoneColors = [0x9c8b73,0x8b7b68,0xa89b8c,0x6b6458,0xc0b29b,0xaea292];
@@ -318,7 +319,9 @@ export class World {
       const x = (rng()-.5)*radius*2, z = (rng()-.5)*radius*2 + (i < 1550 ? 9 : 0);
       if (Math.abs(x)>95 || Math.abs(z)>95) continue;
       const size = .025 + rng() ** 3 * .173;
-      scatter(x,z).piece('pebble',stoneColors[i % stoneColors.length],x,this.field.height(x,z)+size*.15,z,size*(.81+rng()),size*.57,size,rng()*TAU,rng()*.3);
+      const sector=scatter(x,z), color=stoneColors[i % stoneColors.length], key='pebble:'+color;
+      sector.batch.piece('pebble',color,x,this.field.height(x,z)+size*.15,z,size*(.81+rng()),size*.57,size,rng()*TAU,rng()*.3);
+      sector.pebbles.push({x,z,size,key,id:sector.batch.items.get(key).matrices.length-1});
     }
     const style = this.setup.site;
     for (let i = -11; i < this.info.trees; i++) {
@@ -348,7 +351,28 @@ export class World {
       for (let k=0;k<3;k++) batch.piece('needle',colors[(i+k)%4],x+(rng()-.5)*s,y+s*.42,z+(rng()-.5)*s,s*.26,s,s*.19,rng()*TAU,(rng()-.5)*.8);
     }
     batch.flush();
-    for (const sector of sectors.values()) sector.flush();
+    const chunk=32*CELL_SIZE;
+    for (const {batch,pebbles} of sectors.values()) {
+      const meshes=batch.flush();
+      for(const pebble of pebbles) {
+        const size=this.terrainCells, x=Math.floor((pebble.x+SITE_SIZE/2)/chunk), z=Math.floor((pebble.z+SITE_SIZE/2)/chunk), key=z*size+x;
+        pebble.mesh=meshes.get(pebble.key);
+        if(!this.pebbleChunks.has(key)) this.pebbleChunks.set(key,[]);
+        this.pebbleChunks.get(key).push(pebble);
+      }
+    }
+  }
+
+  refreshSurface() {
+    const field=this.field;
+    for (const chunk of field.dirty) {
+      for (const pebble of this.pebbleChunks.get(chunk)||[]) {
+        const {x,z,size,id,mesh}=pebble;
+        mesh.instanceMatrix.array[id*16+13]=field.height(x,z)+size*.15;
+        mesh.instanceMatrix.needsUpdate=true;
+      }
+    }
+    this.terrain.refresh();
   }
 
   createShadows() {
@@ -370,7 +394,7 @@ export class World {
     }
     batch.computeBoundingSphere(); this.scene.add(batch);
     this.shadows=Array.from({length:5},()=>{
-      const mesh=new T.Mesh(geo,mat); this.scene.add(mesh); return mesh;
+      const mesh=new T.Mesh(geo.clone(),mat); mesh.frustumCulled=false; this.scene.add(mesh); return mesh;
     });
   }
 
@@ -389,9 +413,14 @@ export class World {
       const [group,local,w,d]=nodes[i], p=group.localToWorld(local), shadow=this.shadows[i];
       const y=this.field.height(p.x,p.z), offset=Math.max(0,p.y-y)/Math.max(14,this.lightVector.y);
       p.x-=this.lightVector.x*offset*.72;p.z-=this.lightVector.z*offset*.72;
-      shadow.position.set(p.x,this.field.height(p.x,p.z)+.094,p.z);
-      shadow.rotation.y=machine.pose.yaw+(i?machine.pose.slew:0);
-      shadow.scale.set(w,1,d);
+      const yaw=machine.pose.yaw+(i?machine.pose.slew:0), sin=Math.sin(yaw), cos=Math.cos(yaw);
+      const vertices=shadow.geometry.attributes.position, uv=shadow.geometry.attributes.uv;
+      for(let j=0;j<vertices.count;j++) {
+        const u=(uv.getX(j)-.5)*w, q=(.5-uv.getY(j))*d;
+        const x=p.x+u*cos+q*sin, z=p.z+q*cos-u*sin;
+        vertices.setXYZ(j,x,this.field.height(x,z)+.017,z);
+      }
+      vertices.needsUpdate=true;
     }
   }
 

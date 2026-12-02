@@ -128,7 +128,7 @@ class Game {
     const w=this.stage.clientWidth, h=this.stage.clientHeight;
     if(!w||!h) return;
     const low=this.quality().low;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,low?1:1.4)*this.resScale);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,low?1.12:1.4)*this.resScale);
     this.redraw=true;
     this.renderer.setSize(w,h,false);
     this.camera.aspect=w/h;
@@ -140,7 +140,7 @@ class Game {
     if(this.scene) destroyScene(this.scene);
     this.scene=new T.Scene();
     this.renderer.shadowMap.enabled=!!settings.shadows;
-    this.resScale=settings.low?.84:1;
+    this.resScale=settings.low?.91:1;
     this.redraw=true;
     this.world=new World(this.scene,this.setup,settings,saved);
     this.machine=new Excavator(this.scene,this.world,this.setup,settings,saved?.machine);
@@ -226,7 +226,7 @@ class Game {
   }
 
   recenter(notice) {
-    this.lookX=this.mode==='external'?.55:0; this.lookY=this.mode==='external'?.28:0;
+    this.lookX=this.mode==='external'?1.06:0; this.lookY=this.mode==='external'?.18:0;
     this.followPitch=0; this.zoom=1;
     this.redraw=true; this.motionUntil=performance.now()+430;
     if(notice) this.ui.showNotice('Camera centered');
@@ -267,7 +267,7 @@ class Game {
     } else {
       m.cab.interior.visible=true;
       const yaw=p.yaw+p.slew+this.lookX;
-      const center=point.set(p.x,m.root.position.y+2.03*s,p.z+1.6*s);
+      const center=point.set(p.x,m.root.position.y+2.03*s,p.z+2.35*s);
       const range=10.4*s*this.zoom;
       cam.up.set(0,1,0);
       cam.position.set(center.x+Math.sin(yaw)*range,center.y+range*(.4+Math.sin(this.lookY)*.68),center.z-Math.cos(yaw)*range);
@@ -361,7 +361,7 @@ class Game {
       }
       this.acc=Math.min(this.acc,STEP*2);
       this.machine.details(dt,input);
-      this.world.terrain.refresh();
+      this.world.refreshSurface();
       this.particles.update(dt);
       this.world.followLight(this.machine.pose.x,this.machine.pose.z);
     } else this.acc=0;

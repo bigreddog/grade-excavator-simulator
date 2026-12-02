@@ -337,7 +337,17 @@ export class Excavator {
     foot.castShadow=true;
     for (const y of [1.71,1.80,1.89,1.98]) piece(this.upper,'box',STEEL,-1.34*s,y*s,-1.13*s,.042,.034*s,.97*s);
     for (const x of [-1.38,1.38]) piece(this.upper,'box',DARK,x*s,1.52*s,-1.32*s,.05,.106*s,.31*s);
-    label(this.upper,'GRADE',0,1.83*s,-2.445*s,1.38*s,.33*s,Math.PI,'#302d27','#e6bd67');
+    const vents=piece(this.upper,'box',DARK,-.62*s,2.246*s,-.65*s,.68*s,.065*s,1.60*s);
+    vents.rotation.x=-.028;
+    for(let i=0;i<10;i++) piece(this.upper,'box',PIN,-.62*s,2.287*s,(-1.26+i*.125)*s,.58*s,.017*s,.046*s);
+    for(const x of [-1.13,1.13]) {
+      piece(this.upper,'box',DARK,x*s,1.75*s,-2.335*s,.31*s,.155*s,.15*s);
+      piece(this.upper,'box',0x90392b,x*s,1.765*s,-2.418*s,.237*s,.084*s,.022*s);
+      const hand=beam(this.upper,vector(x*s,2.184*s,-1.7*s),vector(x*s,2.236*s,-.91*s),.052*s,DARK);
+      hand.castShadow=true;
+    }
+    label(this.upper,'GRADE',0,1.69*s,-2.432*s,1.20*s,.23*s,Math.PI,'#302d27','#e6bd67');
+    label(this.upper,setup.machine.toUpperCase(),-1.355*s,1.86*s,-.30*s,.48*s,.17*s,-Math.PI/2,'#30332a','#e8c479');
     this.cab=makeCab(this.upper,paint,s,setup.machine);
 
     this.boom=new T.Group(); this.boom.position.set(-.65*s,1.74*s,.70*s); this.upper.add(this.boom);
@@ -538,7 +548,8 @@ export class Excavator {
 
   hydraulics(dt,input) {
     const p=this.pose, s=this.spec.scale;
-    const rate=1.03/Math.sqrt(s);
+    const fill=this.capacity?this.load/this.capacity:this.held?.radius||0;
+    const rate=1.03/(Math.sqrt(s)*(1+fill*.18));
     this.rotationSpeed=damp(this.rotationSpeed,input.slew*.61/Math.sqrt(s),7,dt);
     this.axes.b=damp(this.axes.b,input.boom,10,dt);
     this.axes.a=damp(this.axes.a,input.stick,10,dt);

@@ -211,7 +211,7 @@ export class UI {
         <label class="setting"><span><strong>Look sensitivity</strong><small>Mouse and touch camera</small></span><input type="range" data-setting="sensitivity" min=".35" max="2" step=".05" value="${o.sensitivity}"></label>
         </div>
         <div class="detail-strip"><span>Site statistics</span><b>${m.total.toFixed(2)} m³ moved · ${m.shift.toFixed(0)} m driven · ${m.broken} rocks broken</b></div>
-        <div class="panel-actions"><button class="secondary" data-action="recover">Recover excavator</button><button class="primary" data-action="close">Return to worksite</button></div>`;
+        <div class="panel-actions"><button class="secondary" data-action="recover">Recover excavator</button><button class="secondary" data-action="help">Control guide</button><button class="primary" data-action="close">Return to worksite</button></div>`;
     }
     if (this.mode==='help') this.content.innerHTML=this.helpMarkup();
     paintIcons(this.content);
@@ -267,6 +267,7 @@ export class UI {
     }
     if (action==='recover') { this.close(); game.recover(); }
     if (action==='close') this.close();
+    if (action==='help') this.open('help');
   }
 
   helpMarkup() {

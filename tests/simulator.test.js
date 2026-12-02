@@ -107,3 +107,48 @@ test('contact blocks the track hull against a concrete obstacle',()=>{
   assert.ok(m.pose.z<1.4);
   assert.equal(m.contact,'TRAVEL BLOCKED');
 });
+
+test('breaker needs auxiliary power to break a rock at the tool tip',()=>{
+  const site=world('quarry'), m=machine({tool:'breaker'},site);
+  const position=m.toolPoint().clone();
+  const rock={kind:'rock',x:position.x,y:position.y,z:position.z,radius:.52,base:.24,integrity:1,group:{visible:true}};
+  site.props.push(rock);
+  run(m,1,{});
+  assert.equal(rock.integrity,1);
+  run(m,2,{aux:true});
+  assert.equal(rock.broken,true);
+  assert.equal(rock.group.visible,false);
+  assert.equal(m.broken,1);
+});
+
+test('grapple holds and releases a prop through its auxiliary control',()=>{
+  const m=machine({tool:'grapple'});
+  const socket=m.attachment.group.localToWorld(m.toolPoint().clone().set(0,-m.length*.60,0));
+  const object={kind:'rock',x:socket.x,y:socket.y,z:socket.z,radius:.30,base:.26,yaw:0};
+  m.world.props.push(object);
+  m.world.positionProp=()=>{};
+  run(m,.8,{aux:true});
+  assert.equal(m.held,object);
+  const before=object.y;
+  run(m,.5,{boom:1});
+  assert.ok(object.y>before+.22);
+  run(m,.4,{aux:true});
+  assert.equal(m.held,null);
+  assert.equal(object.held,false);
+});
+
+test('forks mounted under a tiltrotator lift a correctly aligned pallet',()=>{
+  const m=machine({tool:'forks'});
+  m.pose.c=-(m.pose.a+m.pose.b);
+  m.sync();
+  const socket=m.attachment.group.localToWorld(m.toolPoint().clone().set(0,-m.length*.57,m.length*.57));
+  const object={kind:'pallet',x:socket.x,y:socket.y,z:socket.z,radius:.68,base:.113,yaw:0};
+  m.world.props.push(object);
+  m.world.positionProp=()=>{};
+  run(m,.15,{});
+  assert.equal(m.held,object);
+  run(m,.5,{boom:1});
+  assert.ok(object.y>socket.y+.18);
+  run(m,.2,{aux:true});
+  assert.equal(m.held,null);
+});

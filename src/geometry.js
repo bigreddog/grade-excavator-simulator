@@ -17,7 +17,20 @@ export function geometry(key) {
       needle: () => new T.CylinderGeometry(.03, .5, 1, 9),
       stone: () => new T.IcosahedronGeometry(.63, 1),
       pebble: () => new T.IcosahedronGeometry(.62, 0),
-      foliage: () => new T.IcosahedronGeometry(.64, 1),
+      foliage: () => {
+        const g=new T.IcosahedronGeometry(.64,2), p=g.attributes.position;
+        for(let i=0;i<p.count;i++) {
+          const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+          const size=1+Math.sin(x*11+y*15+z*13)*.045+Math.sin(y*17-z*14)*.033;
+          p.setXYZ(i,x*size,y*size,z*size);
+        }
+        g.computeVertexNormals();
+        return g;
+      },
+      pipe: () => new T.LatheGeometry([
+        new T.Vector2(.47,-.5),new T.Vector2(.5,-.47),new T.Vector2(.5,.47),new T.Vector2(.47,.5),
+        new T.Vector2(.36,.5),new T.Vector2(.35,.47),new T.Vector2(.35,-.47),new T.Vector2(.36,-.5),new T.Vector2(.47,-.5),
+      ],20).rotateX(Math.PI/2),
       boulder: () => new T.DodecahedronGeometry(.68, 0),
       ball: () => new T.SphereGeometry(.5, 13, 9),
     };
@@ -76,13 +89,16 @@ export class Batch {
     this.items.get(key).matrices.push(this.tmp.matrix.clone());
   }
   flush() {
-    for (const {shape, color, matrices} of this.items.values()) {
+    const meshes=new Map();
+    for (const [key,{shape, color, matrices}] of this.items) {
       const mesh = new T.InstancedMesh(geometry(shape), material(color), matrices.length);
       matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
       mesh.computeBoundingSphere();
       this.scene.add(mesh);
+      meshes.set(key,mesh);
     }
     this.items.clear();
+    return meshes;
   }
 }
 
